@@ -1,0 +1,28 @@
+<resources>
+    <string name="resume">متابعة المشاهدة</string>
+    <string name="all_apps">كل التطبيقات</string>
+    <string name="settings">الإعدادات</string>
+    <string name="tv">التلفاز</string>
+    <string name="open">فتح</string>
+    <string name="move">نقل</string>
+    <string name="moving">انقل %1$s ثم اضغط OK</string>
+    <string name="shortcut">زر سريع: %1$s</string>
+    <string name="none">لا يوجد</string>
+    <string name="hide">إخفاء من الرئيسية</string>
+    <string name="show">إظهار في الرئيسية</string>
+    <string name="info">معلومات التطبيق</string>
+    <string name="uninstall">إلغاء التثبيت</string>
+    <string name="yt">متابعة YouTube: %1$s</string>
+    <string name="se">متابعة Séance: %1$s</string>
+    <string name="on">نعم</string>
+    <string name="off">لا</string>
+    <string name="set_home">اختيار الشاشة الرئيسية للتلفاز</string>
+    <string name="tv_settings">إعدادات التلفاز</string>
+    <string name="live">مباشر</string>
+    <string name="film">فيلم</string>
+    <string name="left_m">بقي %1$d د</string>
+    <string name="left_h">بقي %1$d س %2$02d د</string>
+    <string name="pair">%1$s، %2$s</string>
+    <string name="failed">تعذر فتح %1$s</string>
+    <string name="live_bg">خلفية متحركة: %1$s</string>
+</resources>

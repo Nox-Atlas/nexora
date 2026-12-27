@@ -1,0 +1,6 @@
+Tes applis, tes vidéos à reprendre et tes entrées HDMI sur un seul écran.
+
+* Reprise des vidéos YouTube, et des films, séries et chaînes de Séance
+* Applis à déplacer, masquer ou désinstaller ; ouverture avec les touches 1 à 9
+* Fond animé aux couleurs de l’appli sélectionnée, désactivable
+* Sans publicité, sans compte, sans statistiques, sans service en arrière-plan

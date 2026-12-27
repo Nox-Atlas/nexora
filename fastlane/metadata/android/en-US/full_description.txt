@@ -1,0 +1,6 @@
+Your apps, your videos to resume and your HDMI inputs on one screen.
+
+* Resume YouTube videos, and films, series and live channels from Séance
+* Move, hide or uninstall apps; open them with keys 1 to 9
+* Live background in the colours of the selected app, can be turned off
+* No ads, no account, no analytics, no background service
