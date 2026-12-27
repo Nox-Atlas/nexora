@@ -1,6 +1,7 @@
 <resources>
     <string name="resume">متابعة المشاهدة</string>
     <string name="all_apps">كل التطبيقات</string>
+    <string name="wifi">Wi-Fi</string>
     <string name="settings">الإعدادات</string>
     <string name="tv">التلفاز</string>
     <string name="open">فتح</string>
@@ -17,7 +18,6 @@
     <string name="on">نعم</string>
     <string name="off">لا</string>
     <string name="set_home">اختيار الشاشة الرئيسية للتلفاز</string>
-    <string name="tv_settings">إعدادات التلفاز</string>
     <string name="live">مباشر</string>
     <string name="film">فيلم</string>
     <string name="left_m">بقي %1$d د</string>

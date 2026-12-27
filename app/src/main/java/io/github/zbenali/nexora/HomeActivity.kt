@@ -138,7 +138,10 @@ class HomeActivity : Activity() {
         vidRow.onMove = { c, _, _ -> paint(c) }
         setContentView(root); window.setBackgroundDrawable(null); root.requestFocus()
         val bar = loadInputs(this).map { (n, i) -> Pill(this, u, n) { open(i, n) } } +
-            Pill(this, u, tr(R.string.all_apps)) { openGrid() } + Pill(this, u, tr(R.string.settings)) { settings() }
+            Pill(this, u, tr(R.string.all_apps)) { openGrid() } + 
+            Pill(this, u, tr(R.string.wifi)) { open(Intent(Settings.ACTION_WIFI_SETTINGS), tr(R.string.wifi)) } +
+            Pill(this, u, tr(R.string.settings)) { open(Intent(Settings.ACTION_SETTINGS), tr(R.string.settings)) } +
+            Pill(this, u, tr(R.string.app_name)) { settings() }
         barRow.set(bar); place(false)
     }
     /** Sans reprise, l'heure s'agrandit et les applis descendent. */
@@ -306,7 +309,6 @@ class HomeActivity : Activity() {
     private fun settings() {
         fun yes(b: Boolean) = tr(if (b) R.string.on else R.string.off)
         openMenu(buildList {
-            add(tr(R.string.tv_settings) to { open(Intent(Settings.ACTION_SETTINGS), tr(R.string.settings)) })
             if (has(YOUTUBE)) { val on = st.yt && res.granted(); add(tr(R.string.yt, yes(on)) to { toggleYt(on) }) }
             if (has(SEANCE)) add(tr(R.string.se, yes(st.se)) to { st.se = !st.se; loadVideos() })
             add(tr(R.string.live_bg, yes(st.live)) to { st.live = !st.live; wanted?.let { paint(it, true) } })

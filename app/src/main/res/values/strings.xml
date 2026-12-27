@@ -2,7 +2,8 @@
     <string name="app_name" translatable="false">Nexora</string>
     <string name="resume">Reprendre</string>
     <string name="all_apps">Toutes les applis</string>
-    <string name="settings">Réglages</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="settings">Paramètres</string>
     <string name="tv">TV</string>
     <string name="open">Ouvrir</string>
     <string name="move">Déplacer</string>
@@ -18,7 +19,6 @@
     <string name="on">oui</string>
     <string name="off">non</string>
     <string name="set_home">Choisir l’accueil de la télé</string>
-    <string name="tv_settings">Réglages de la télé</string>
     <string name="live">direct</string>
     <string name="film">film</string>
     <string name="left_m">reste %1$d min</string>
