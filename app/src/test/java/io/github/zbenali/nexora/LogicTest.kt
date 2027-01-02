@@ -13,13 +13,42 @@ class LogicTest {
     @Test fun ordreInitialSuitLesFavoris() =
         assertEquals(listOf(YOUTUBE, SEANCE, "a"), order(listOf("a" to "A", SEANCE to "Séance", YOUTUBE to "YouTube"), emptyList()))
 
-    @Test fun fusionLaPlusRecenteDAbordEtPlafonnee() {
+    @Test fun fusionLaPlusRecenteDAbord() {
         val l = merge((1L..30L).map { card("$it", it) }, listOf(card("neuf", 99)))
-        assertEquals(20, l.size); assertEquals("neuf", l[0].id); assertEquals("30", l[1].id)
+        assertEquals(31, l.size); assertEquals("neuf", l[0].id); assertEquals("30", l[1].id)
     }
     @Test fun fusionRetireLesVideosFiniesMaisGardeLeDirect() =
-        assertEquals(listOf("direct"), merge(listOf(card("finie", 5, 960_000)), listOf(card("direct", 1, 0, 0))).map { it.id })
+        assertEquals(listOf("direct"), merge(listOf(card("finie", 5, 900_000)), listOf(card("direct", 1, 0, 0))).map { it.id })
 
+    @Test fun cinqLignesDeHuitCartes() {
+        fun se(id: String, kind: String) = Card("se", id, id, "", 1, 10, 0, "", "", kind)
+        val l = split(listOf(se("f", "film"), se("e", "episode"), se("s", "streaming"), se("d", "direct"), se("x", "inconnu"), card("y", 1)))
+        assertEquals(listOf(listOf("y"), listOf("f"), listOf("e"), listOf("d"), listOf("s")), l.map { r -> r.map { it.id } })
+        assertEquals(8, split((1..30).map { card("$it", 1) })[0].size)
+    }
+    @Test fun titresSansPrefixeFournisseur() {
+        assertEquals("Transformers", clean("TOP: Transformers"))
+        assertEquals("Dragon Ball", clean("AR-ANM-S: Dragon Ball"))
+        assertEquals("TF1 HD", clean("FR: TF1 HD"))
+        listOf("CSI: Miami", "Mission: Impossible", "FR: ", "Up").forEach { assertEquals(it, clean(it)) }
+    }
+    @Test fun rechercheSansAccentsNiCasse() {
+        assertTrue(matches("Séance Élite", "elite sea")); assertFalse(matches("Séance", "netflix")); assertFalse(matches("Séance", "  "))
+    }
+    @Test fun ligneCourteCompletee() {
+        val extra = (1..9).map { card("e$it", 1) }
+        assertEquals(6, fill(listOf(card("a", 1)), extra).size)
+        assertEquals(listOf("e1"), fill(listOf(card("e1", 1)), listOf(card("e1", 1))).map { it.id })
+        assertEquals(3, fill(extra.take(3), extra).size)
+        assertTrue(fill(emptyList(), extra).isEmpty())
+    }
+    @Test fun accentSuitLaTeinteEtResteLisible() {
+        assertEquals(VIOLET, accent(0xFF1D2023.toInt())); assertEquals(VIOLET, accent(0xFF000000.toInt()))
+        val rouge = accent(0xFF361210.toInt()); assertTrue((rouge shr 16 and 255) > (rouge and 255) * 2)
+        val jaune = accent(0xFF36340F.toInt())
+        assertTrue(.299 * (jaune shr 16 and 255) + .587 * (jaune shr 8 and 255) + .114 * (jaune and 255) <= 116)
+    }
+    @Test fun repriseMasquee() = assertEquals(listOf("b"), visible(listOf(card("a", 1), card("b", 2)), setOf("yt:a", "se:b")).map { it.id })
     @Test fun tempsRestant() {
         assertEquals(0 to 48, left(0, 48 * 60_000)); assertEquals(1 to 12, left(0, 72 * 60_000)); assertEquals(0 to 1, left(9_000, 10_000))
         assertNull(left(0, 0))

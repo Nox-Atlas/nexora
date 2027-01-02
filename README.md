@@ -2,14 +2,14 @@
 
 [Français](README.fr.md)
 
-A light, sober home screen for Android TV: your apps, your videos to resume, your HDMI inputs. No ads, no account, no analytics, no background service. The APK is about 70 KB.
+A light, sober home screen for Android TV: your apps, your videos to resume, your HDMI inputs. No ads, no account, no analytics, no background service. The APK is about 100 KB.
 
 ## Features
 
-- **Apps**: one row. Long-press OK to move, hide, uninstall an app or give it a number key.
-- **Resume**: one row with your unfinished YouTube videos and, if installed, your films, series and live channels from [Séance](https://github.com/nox-atlas/seance).
-- **Shortcuts**: HDMI inputs, TV, all apps, Wi-Fi, Android settings. Keys 1 to 9 open the app of your choice.
-- **Live background**: the colour of the selected app and, when the app provides them to Android TV, its featured pictures. The animation stops by itself and can be turned off.
+- **Side menu**: Home, Channels (opens [Séance](https://github.com/nox-atlas/seance) live TV), Apps, Search, Settings, then your TV and HDMI inputs. Long-press an input to rename it.
+- **Resume**: a large picture with a summary, and rows of unfinished videos by category: YouTube and, if Séance is installed, movies, shows, live and streaming. Long-press to hide one.
+- **Apps**: one row. Long-press OK to move, hide, uninstall an app or give it a number key (1 to 9).
+- **Also**: favorite channels and recommendations, Wi-Fi and Android settings next to the clock, accent colour taken from the picture, depth effect and screensaver. Animations can be turned off.
 - English, French and Arabic, with a right-to-left layout for Arabic.
 
 ## Install
@@ -20,7 +20,7 @@ Android TV 8 or later.
   `https://nox-atlas.github.io/seance/fdroid/repo?fingerprint=9A15E0437E1156695D478CC96E68B553828CAB6632FB873A2C129A531F002107`
 - **Manually**: download the APK from the [latest release](https://github.com/nox-atlas/nexora/releases/latest).
 
-Then open Nexora, choose "Nexora" on the bottom row, then "Choose the TV home screen". Keep your previous home app installed until you are happy with the result.
+Then open Nexora, choose "Settings" in the side menu, then "Choose the TV home screen". Keep your previous home app installed until you are happy with the result.
 
 SHA-256 fingerprint of the app certificate:
 
@@ -33,6 +33,7 @@ SHA-256 fingerprint of the app certificate:
 | Permission | Why |
 |---|---|
 | Read TV listings (asked once, can be refused) | YouTube videos to resume, featured pictures |
+| Network state | Wi-Fi or Ethernet icon |
 | Internet | YouTube thumbnails and featured pictures, over HTTPS only |
 | Request app removal | "Uninstall" in the menu; Android asks you to confirm |
 

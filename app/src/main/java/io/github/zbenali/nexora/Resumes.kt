@@ -16,6 +16,7 @@ import java.net.URL
 
 const val PERM = "android.permission.READ_TV_LISTINGS"
 val SEANCE_LIST: Uri = Uri.parse("content://com.seance.app.reprises/liste")
+private val SEANCE_FAVS: Uri = Uri.parse("content://com.seance.app.reprises/favoris")
 private const val MAX = 2 shl 20
 
 private fun Cursor.s(n: String) = getColumnIndex(n).let { if (it < 0) "" else getString(it).orEmpty() }
@@ -37,33 +38,48 @@ class Resumes(private val c: Context, private val st: Store) {
     /** Lit Séance seulement si quelque chose a pu changer : la lecture réveille l'appli. */
     private fun seance(): List<Card> {
         if (!st.se || !c.has(SEANCE)) return emptyList()
-        if (st.dirty) runCatching {
-            c.contentResolver.query(SEANCE_LIST, null, null, null, null)?.use { q ->
-                st.seance = buildList { while (q.moveToNext() && size < 20) add(Card("se", q.s("cle"), q.s("titre"), q.s("sous_titre"), q.l("position"), q.l("duree"), q.l("vu"), q.s("image"), "", q.s("genre"))) }
-                st.dirty = false
-            }
+        if (st.dirty || st.noChannels) read(SEANCE_LIST, 100)?.let { (l, rich) ->
+            val favs = read(SEANCE_FAVS, 50)?.first
+            st.rich = rich; st.favs = favs != null; st.seance = l
+            // Une Séance ancienne n'a pas les favoris : Chaînes garde les dernières regardées.
+            st.channels = favs?.map { it.copy(kind = "favori") } ?: l.filter { it.kind == "direct" }
+            st.dirty = false
         }
         return st.seance
     }
+
+    /** Les cartes, et vrai si Séance fournit les résumés. Null si l'adresse n'existe pas. */
+    private fun read(uri: Uri, max: Int): Pair<List<Card>, Boolean>? = runCatching {
+        c.contentResolver.query(uri, null, null, null, null)?.use { q ->
+            buildList { while (q.moveToNext() && size < max) add(Card("se", q.s("cle"), q.s("titre"), q.s("sous_titre"), q.l("position"), q.l("duree"), q.l("vu"), q.s("image"), "", q.s("genre"), q.s("synopsis"), q.s("fond"))) } to (q.getColumnIndex("synopsis") >= 0)
+        }
+    }.getOrNull()
+
+    /** À appeler après [load], qui relit Séance au besoin. */
+    fun channels(): List<Card> = if (st.se && c.has(SEANCE)) st.channels else emptyList()
 
     /** Vidéos que les applis mettent elles-mêmes à la une dans Android TV. */
     fun featured(): Map<String, List<Card>> {
         if (!granted()) return emptyMap()
         return runCatching {
-            c.contentResolver.query(TvContract.PreviewPrograms.CONTENT_URI, arrayOf("_id", "package_name", "weight", "poster_art_uri"), null, null, null)?.use { q ->
-                buildList { while (q.moveToNext() && size < 1000) add(q.s("package_name") to Card("une", q.s("_id"), "", "", 0, 0, q.l("weight"), q.s("poster_art_uri"), "")) }
+            c.contentResolver.query(TvContract.PreviewPrograms.CONTENT_URI, arrayOf("_id", "package_name", "weight", "poster_art_uri", "title", "intent_uri"), null, null, null)?.use { q ->
+                buildList { while (q.moveToNext() && size < 1000) add(q.s("package_name") to Card("une", q.s("_id"), q.s("title"), q.s("package_name"), 0, 0, q.l("weight"), q.s("poster_art_uri"), q.s("intent_uri"))) }
             }
         }.getOrNull().orEmpty().filter { okArt(it.second.image) }.groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.sortedByDescending { it.seen }.take(5) }
     }
 
     fun load() = merge(youtube(), seance())
 
+    /** Ouvre Séance sur une action de son partage. */
+    fun seance(action: String, key: String? = null) = Intent("com.seance.app.$action").setClassName(SEANCE, "com.seance.app.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { if (key != null) putExtra("cle", key) }
+
     fun intent(k: Card): Intent? {
-        if (k.src == "se") return Intent("com.seance.app.REPRENDRE").setClassName(SEANCE, "com.seance.app.MainActivity").putExtra("cle", k.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // Le lien vient d'une autre appli : il ne peut ouvrir que YouTube.
+        if (k.src == "se") return seance("REPRENDRE", k.id)
+        // Le lien vient d'une autre appli : il ne peut ouvrir qu'elle.
+        val owner = if (k.src == "yt") YOUTUBE else k.sub
         val i = runCatching { Intent.parseUri(k.link, Intent.URI_INTENT_SCHEME) }.getOrNull() ?: return null
-        if (i.component != null && i.component!!.packageName != YOUTUBE) return null
-        i.selector = null; i.clipData = null; i.setPackage(YOUTUBE)
+        if (k.link.isEmpty() || (i.component != null && i.component!!.packageName != owner)) return null
+        i.selector = null; i.clipData = null; i.setPackage(owner)
         i.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         return i
     }
@@ -91,7 +107,7 @@ class Resumes(private val c: Context, private val st: Store) {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = Canvas(out)
         val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
         // Les logos de chaînes restent entiers, les autres images remplissent la carte.
-        val logo = k.kind == "direct"
+        val logo = k.isChannel
         val sx = w.toFloat() / b.width; val sy = h.toFloat() / b.height
         val s = if (logo) minOf(sx, sy) * .7f else maxOf(sx, sy)
         if (logo) cv.drawColor(0xFF2B2E33.toInt())
@@ -112,5 +128,5 @@ class Resumes(private val c: Context, private val st: Store) {
         val o = java.io.ByteArrayOutputStream(); val b = ByteArray(16384)
         while (true) { val n = read(b); if (n < 0) return o.toByteArray(); o.write(b, 0, n); if (o.size() > MAX) return null }
     }
-    fun prune() { dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(100)?.forEach { it.delete() } }
+    fun prune() { dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(200)?.forEach { it.delete() } }
 }

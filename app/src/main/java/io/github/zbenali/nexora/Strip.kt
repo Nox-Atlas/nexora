@@ -9,13 +9,43 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 
+/** Au doigt, un seul appui ouvre, même si l'élément n'avait pas encore la sélection. */
+fun View.oneTap() = setOnTouchListener { v, e ->
+    val tap = e.action == android.view.MotionEvent.ACTION_UP && !v.isFocused && e.x >= 0 && e.y >= 0 && e.x <= v.width && e.y <= v.height &&
+        e.eventTime - e.downTime < android.view.ViewConfiguration.getLongPressTimeout()
+    if (tap) { v.isPressed = false; v.requestFocus(); v.performClick() }
+    tap
+}
+
+/** Relief des cartes, coupé avec le réglage « Fond animé ». Rien ne bouge au repos. */
+var depth3d = true
+
 /** Élément d'une ligne. [base] et [big] sont ses largeurs au repos et sélectionné, hors marge [pad]. */
 abstract class Cell(c: Context, val u: Float, var base: Float, var big: Float, val h: Float) : View(c) {
     val pad = 12 * u
     protected val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 5 * u }
-    init { isFocusable = true; isFocusableInTouchMode = true; isClickable = true; isSoundEffectsEnabled = true }
+    init { isFocusable = true; isFocusableInTouchMode = true; isClickable = true; isSoundEffectsEnabled = true; defaultFocusHighlightEnabled = false; oneTap() }
+    /** Hauteur de l'image : elle porte l'ombre et le reflet. */
+    open val face: Float get() = h
+    var grown = 1f
+    private var shine = 1f
+    private val sweep = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glint = android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 800; startDelay = 220; addUpdateListener { shine = it.animatedValue as Float; invalidate() } }
+    init {
+        outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: Outline) { o.setRoundRect(pad.toInt(), pad.toInt(), (pad + big).toInt(), (pad + face).toInt(), face * .115f); o.alpha = .9f }
+        }
+    }
+    /** Un seul passage de lumière sur la carte qui prend la sélection. */
+    protected fun glint(cv: Canvas) {
+        if (!depth3d || !isFocused || shine >= 1f || shine <= 0f) return
+        val x = pad - big * .6f + shine * big * 1.9f
+        sweep.shader = LinearGradient(x, pad, x + big * .35f, pad + face * .35f, intArrayOf(0, 0x55FFFFFF, 0), null, Shader.TileMode.CLAMP)
+        cv.drawRoundRect(pad, pad, pad + big, pad + face, face * .115f, face * .115f, sweep)
+    }
+    override fun hasOverlappingRendering() = false
     override fun onMeasure(w: Int, hs: Int) = setMeasuredDimension((big + 2 * pad).toInt(), (h + 2 * pad).toInt())
-    override fun onFocusChanged(on: Boolean, d: Int, r: Rect?) { super.onFocusChanged(on, d, r); invalidate(); if (on) (parent as? Strip)?.focused(this) }
+    override fun onFocusChanged(on: Boolean, d: Int, r: Rect?) { super.onFocusChanged(on, d, r); glint.cancel(); shine = 1f; if (on && depth3d) { shine = 0f; glint.start() }; invalidate(); if (on) (parent as? Strip)?.focused(this) }
     protected fun ring(cv: Canvas, w: Float, h: Float) { val r = h * .115f + 7 * u; val o = 7.5f * u; cv.drawRoundRect(pad - o, pad - o, pad + w + o, pad + h + o, r, r, ring) }
 }
 
@@ -28,19 +58,21 @@ class Tile(c: Context, u: Float, base: Float, big: Float, val app: App) : Cell(c
     init { contentDescription = app.name; isLongClickable = true }
     override fun onDraw(cv: Canvas) {
         art?.let { cv.drawBitmap(it, null, RectF(pad, pad, pad + big, pad + h), if (isFocused) FULL else DIM) }
+        glint(cv)
         if (isFocused) ring(cv, big, h)
     }
 }
 
 class VideoCard(c: Context, u: Float, val card: Card, private val line: String) : Cell(c, u, 328 * u, 328 * u, 268 * u) {
     private val ih = 184 * u
+    override val face: Float get() = 184 * u
     var art: Bitmap? = null; set(v) { field = v; invalidate() }
     private val t1 = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF2F0ED.toInt(); textSize = 26 * u }
     private val t2 = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xA8FFFFFF.toInt(); textSize = 23 * u }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val a = TextUtils.ellipsize(card.title, t1, base, TextUtils.TruncateAt.END).toString()
+    private val a = TextUtils.ellipsize(if (card.src == "se") clean(card.title) else card.title, t1, base, TextUtils.TruncateAt.END).toString()
     private val b = TextUtils.ellipsize(line, t2, base, TextUtils.TruncateAt.END).toString()
-    init { contentDescription = "${card.title}, $line" }
+    init { contentDescription = "${if (card.src == "se") clean(card.title) else card.title}, $line" }
     override fun onDraw(cv: Canvas) {
         val img = art
         if (img != null) cv.drawBitmap(img, null, RectF(pad, pad, pad + base, pad + ih), if (isFocused) FULL else DIM)
@@ -56,18 +88,21 @@ class VideoCard(c: Context, u: Float, val card: Card, private val line: String) 
         val al = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT; t1.textAlign = al; t2.textAlign = al
         val x = if (rtl) pad + base else pad
         cv.drawText(a, x, pad + ih + 40 * u, t1); cv.drawText(b, x, pad + ih + 74 * u, t2)
+        glint(cv)
         if (isFocused) ring(cv, base, ih)
     }
 }
 
-class Pill(c: Context, u: Float, val text: String, val go: () -> Unit) : Cell(c, u, 0f, 0f, 52 * u) {
-    private val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 28 * u; textAlign = Paint.Align.CENTER }
-    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF5F1EE.toInt() }
-    init { base = p.measureText(text) + 40 * u; big = base; contentDescription = text; setOnClickListener { go() } }
+/** Dernière case des applis : ouvre la grille complète. */
+class More(c: Context, u: Float, private val text: String) : Cell(c, u, 232 * u, 280 * u, 280 * u * 9 / 16) {
+    private val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30 * u; textAlign = Paint.Align.CENTER; color = Color.WHITE }
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1E2030.toInt() }
+    init { contentDescription = text }
     override fun onDraw(cv: Canvas) {
-        if (isFocused) cv.drawRoundRect(pad, pad, pad + base, pad + h, 14 * u, 14 * u, bg)
-        p.color = if (isFocused) 0xFF1D1210.toInt() else 0xA8FFFFFF.toInt()
-        cv.drawText(text, pad + base / 2, pad + h / 2 - (p.ascent() + p.descent()) / 2, p)
+        cv.drawRoundRect(pad, pad, pad + big, pad + h, h * .115f, h * .115f, bg)
+        cv.drawText(text, pad + big / 2, pad + h / 2 - (p.ascent() + p.descent()) / 2, p)
+        glint(cv)
+        if (isFocused) ring(cv, big, h)
     }
 }
 
@@ -75,6 +110,8 @@ class Pill(c: Context, u: Float, val text: String, val go: () -> Unit) : Cell(c,
 class Strip(c: Context, private val margin: Float, private val gap: Float) : ViewGroup(c) {
     val cells = ArrayList<Cell>()
     var sel = 0; private set
+    /** Sens du dernier déplacement, pour la bascule de la carte. */
+    private var lean = 0
     var active = false; private set
     /** Bord et largeur visés par l'élément sélectionné. */
     var onFocus: (() -> Unit)? = null
@@ -87,7 +124,7 @@ class Strip(c: Context, private val margin: Float, private val gap: Float) : Vie
     fun set(l: List<Cell>, at: Int = sel) {
         anim.cancel(); removeAllViews(); cells.clear(); cells += l
         l.forEach { addView(it) }
-        sel = at.coerceIn(0, maxOf(0, l.size - 1)); w0 = FloatArray(l.size); w1 = FloatArray(l.size); cw = FloatArray(l.size)
+        lean = 0; sel = at.coerceIn(0, maxOf(0, l.size - 1)); w0 = FloatArray(l.size); w1 = FloatArray(l.size); cw = FloatArray(l.size)
         jump()
     }
     fun swap(i: Int, j: Int) {
@@ -97,9 +134,9 @@ class Strip(c: Context, private val margin: Float, private val gap: Float) : Vie
     }
     fun focus() { active = true; cells.getOrNull(sel)?.let { if (it.isFocused) go() else it.requestFocus() } }
     fun release() { active = false; go() }
-    fun move(d: Int): Boolean { val n = sel + d; if (n !in cells.indices) return false; sel = n; cells[n].requestFocus(); return true }
+    fun move(d: Int): Boolean { val n = sel + d; if (n !in cells.indices) return false; lean = d; sel = n; cells[n].requestFocus(); return true }
     fun select(i: Int) { sel = i.coerceIn(0, maxOf(0, cells.size - 1)); if (active) focus() else jump() }
-    fun focused(c: Cell) { val i = cells.indexOf(c); if (i >= 0) { sel = i; active = true; go(); onFocus?.invoke() } }
+    fun focused(c: Cell) { val i = cells.indexOf(c); if (i >= 0) { if (i != sel) lean = if (i > sel) 1 else -1; sel = i; active = true; go(); onFocus?.invoke() } }
 
     private fun target() {
         cells.forEachIndexed { i, c -> w1[i] = if (i == sel && active) c.big else c.base }
@@ -111,16 +148,36 @@ class Strip(c: Context, private val margin: Float, private val gap: Float) : Vie
         if (sel == 0) s1 = 0f
         onMove?.takeIf { active }?.invoke(cells[sel], x - s1, w1[sel])
     }
-    private fun go() { anim.cancel(); target(); cw.copyInto(w0); s0 = sc; if (isLaidOut) anim.start() else step(1f) }
-    private fun jump() { target(); w1.copyInto(w0); s0 = s1; step(1f) }
+    private fun go() { anim.cancel(); anim.duration = if (depth3d) 260L else 170L; target(); cw.copyInto(w0); s0 = sc; pose(); if (isLaidOut) anim.start() else step(1f) }
+    private fun jump() { target(); w1.copyInto(w0); s0 = s1; pose(); step(1f) }
+    fun refresh() = jump()
+
+    /** Relief de départ de chaque carte ; [step] l'amène à sa place. */
+    private var from = FloatArray(0)
+    private fun pose() {
+        from = FloatArray(cells.size * 4)
+        cells.forEachIndexed { i, c -> from[i * 4] = c.rotationY; from[i * 4 + 1] = c.translationZ; from[i * 4 + 2] = c.alpha; from[i * 4 + 3] = c.grown }
+    }
     private fun step(f: Float) {
         sc = s0 + (s1 - s0) * f; var x = margin - sc
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
         for (i in cells.indices) {
             val c = cells[i]; cw[i] = w0[i] + (w1[i] - w0[i]) * f
             val k = cw[i] / c.big
-            c.pivotX = 0f; c.pivotY = c.pad + c.h / 2; c.scaleX = k; c.scaleY = k
-            c.translationX = (if (rtl) width - x - cw[i] else x) - c.pad * k
+            val on = depth3d && active; val mine = i == sel
+            // Les voisines s'inclinent comme sur un arc, la choisie avance.
+            val turn = if (!on || mine) 0f else (if (i < sel) 14f else -14f) * (if (rtl) -1 else 1)
+            val grow = if (!on) 1f else if (!mine) .94f else if (c.base == c.big) 1.08f else 1f
+            fun mix(at: Int, to: Float) = from[i * 4 + at] + (to - from[i * 4 + at]) * f
+            val g = mix(3, grow); c.grown = g
+            // La carte choisie arrive penchée dans le sens du déplacement, puis se remet à plat.
+            c.rotationY = mix(0, turn) + if (on && mine) -lean * (if (rtl) -1 else 1) * 13f * kotlin.math.sin(f * Math.PI).toFloat() else 0f
+            c.translationZ = mix(1, if (on && mine) 24 * c.u else 0f)
+            c.alpha = mix(2, if (on && !mine) .85f else 1f)
+            c.cameraDistance = resources.displayMetrics.density * 3000
+            val cx = c.pad + c.big / 2
+            c.pivotX = cx; c.pivotY = c.pad + c.h / 2; c.scaleX = k * g; c.scaleY = k * g
+            c.translationX = (if (rtl) width - x - cw[i] else x) - cx + (cx - c.pad) * k
             x += cw[i] + gap
         }
     }

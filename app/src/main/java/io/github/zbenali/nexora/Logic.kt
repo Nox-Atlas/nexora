@@ -7,7 +7,44 @@ const val SEANCE = "com.seance.app"
 private val FIRST = listOf(YOUTUBE, SEANCE, "com.stremio.one", "com.nst.iptvsmarterstvbox", "net.mbc.shahidTV", "com.netflix.ninja")
 
 /** Une vidéo à reprendre. [dur] vaut 0 pour le direct. */
-data class Card(val src: String, val id: String, val title: String, val sub: String, val pos: Long, val dur: Long, val seen: Long, val image: String, val link: String, val kind: String = "")
+data class Card(val src: String, val id: String, val title: String, val sub: String, val pos: Long, val dur: Long, val seen: Long, val image: String, val link: String, val kind: String = "", val synopsis: String = "", val back: String = "")
+
+private val PROVIDER = Regex("^(?:(?:TOP|FR|AR|EN|MA|NF|AMZ|DSNP|D\\+|ATVP|APPLE|HBO|MAX|PMTP|PRMT|VIU|SHD|4K|UHD)(?:-[A-Z0-9]{1,4}){0,2})\\s*[:|]\\s+")
+
+/** Titre sans les préfixes des fournisseurs (« FR: », « AR-ANM-S: ») ; les vrais titres comme « CSI: Miami » restent. */
+fun clean(t: String): String {
+    var s = t
+    while (true) { val next = s.replaceFirst(PROVIDER, ""); if (next == s || next.isBlank()) return s; s = next }
+}
+
+private fun plain(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+/** Vrai si tous les mots de [query] sont dans [text], sans tenir compte des accents ni de la casse. */
+fun matches(text: String, query: String): Boolean {
+    val t = plain(text); val w = plain(query).split(' ').filter { it.isNotBlank() }
+    return w.isNotEmpty() && w.all { it in t }
+}
+
+/** Une ligne d'une ou deux cartes est complétée par [extra], jusqu'à six. */
+fun fill(line: List<Card>, extra: List<Card>) = if (line.isEmpty() || line.size > 2) line else (line + extra.filter { e -> line.none { it.src == e.src && it.id == e.id } }).take(6)
+
+const val VIOLET = 0xFF7B3FF2.toInt()
+
+/** Couleur d'accent tirée du fond de l'image : même teinte, assez sombre pour du texte blanc ; violet si l'image est grise. */
+fun accent(tint: Int): Int {
+    val c = intArrayOf(tint shr 16 and 255, tint shr 8 and 255, tint and 255)
+    val max = c.max(); val min = c.min()
+    if (max == 0 || max - min < max / 4) return VIOLET
+    val o = FloatArray(3) { 215 * (.28f + .72f * (c[it] - min) / (max - min)) }
+    val luma = .299f * o[0] + .587f * o[1] + .114f * o[2]
+    val k = if (luma > 115) 115 / luma else 1f
+    return 0xFF shl 24 or ((o[0] * k).toInt() shl 16) or ((o[1] * k).toInt() shl 8) or (o[2] * k).toInt()
+}
+
+val Card.key get() = "$src:$id"
+
+/** Sans les reprises masquées de Nexora. */
+fun visible(l: List<Card>, gone: Set<String>) = l.filter { it.key !in gone }
 
 /** Paquets dans l'ordre choisi ; les applis nouvelles passent à la fin. */
 fun order(apps: List<Pair<String, String>>, saved: List<String>): List<String> {
@@ -15,7 +52,18 @@ fun order(apps: List<Pair<String, String>>, saved: List<String>): List<String> {
     return apps.sortedWith(compareBy({ rank(saved, it.first) }, { rank(FIRST, it.first) }, { it.second.lowercase() })).map { it.first }
 }
 
-fun merge(a: List<Card>, b: List<Card>) = (a + b).filter { it.dur <= 0 || it.pos < it.dur * 95 / 100 }.sortedByDescending { it.seen }.take(20)
+/** Les vidéos vues à 90 % sortent de la reprise. */
+fun merge(a: List<Card>, b: List<Card>) = (a + b).filter { it.dur <= 0 || it.pos < it.dur * 90 / 100 }.sortedByDescending { it.seen }
+
+val Card.isChannel get() = kind == "direct" || kind == "favori"
+
+private val KINDS = listOf("film", "episode", "direct", "streaming")
+
+/** Lignes de reprise, dans l'ordre : YouTube, Films, Séries, Direct, Streaming. Huit cartes chacune. */
+fun split(l: List<Card>): List<List<Card>> {
+    val by = l.groupBy { if (it.src == "yt") 0 else KINDS.indexOf(it.kind) + 1 }
+    return List(5) { i -> (if (i == 0) by[0].orEmpty().filter { it.src == "yt" } else by[i].orEmpty()).take(8) }
+}
 
 /** Heures et minutes restantes, ou null pour le direct. */
 fun left(pos: Long, dur: Long): Pair<Int, Int>? {

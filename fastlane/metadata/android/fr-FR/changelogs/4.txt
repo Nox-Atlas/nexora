@@ -1,0 +1,1 @@
+Nouvel accueil : menu à gauche, grande image avec résumé, reprises par catégorie, chaînes favorites, recommandations, recherche, écran de veille.

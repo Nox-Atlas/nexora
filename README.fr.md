@@ -2,14 +2,14 @@
 
 [English](README.md)
 
-Un accueil sobre et léger pour Android TV : tes applis, tes vidéos à reprendre, tes entrées HDMI. Sans publicité, sans compte, sans statistiques et sans service en arrière-plan. L'APK pèse environ 70 Ko.
+Un accueil sobre et léger pour Android TV : tes applis, tes vidéos à reprendre, tes entrées HDMI. Sans publicité, sans compte, sans statistiques et sans service en arrière-plan. L'APK pèse environ 100 Ko.
 
 ## Fonctions
 
-- **Applis** : une seule ligne. Un appui long sur OK permet de déplacer, masquer ou désinstaller une appli, ou de lui donner une touche.
-- **Reprendre** : tes vidéos YouTube non terminées et, si l'appli est installée, tes films, séries et chaînes de [Séance](https://github.com/nox-atlas/seance).
-- **Accès directs** : entrées HDMI, TV, toutes les applis, Wi-Fi, paramètres Android. Les touches 1 à 9 ouvrent l'appli de ton choix.
-- **Fond animé** : la couleur de l'appli sélectionnée et, si elle les fournit à Android TV, ses images à la une. L'animation s'arrête d'elle-même et peut être coupée.
+- **Menu à gauche** : Accueil, Chaînes (ouvre le direct de [Séance](https://github.com/nox-atlas/seance)), Applications, Recherche, Paramètres, puis tes entrées TV et HDMI. Un appui long sur une entrée la renomme.
+- **Reprendre** : une grande image avec résumé, et des lignes de vidéos non terminées par catégorie : YouTube et, si Séance est installée, films, séries, direct et streaming. Un appui long en masque une.
+- **Applis** : une seule ligne. Un appui long sur OK permet de déplacer, masquer ou désinstaller une appli, ou de lui donner une touche (1 à 9).
+- **Aussi** : chaînes favorites et recommandations, Wi-Fi et paramètres Android à côté de l'heure, couleur d'accent tirée de l'image, effet de profondeur et écran de veille. Les animations peuvent être coupées.
 - Français, anglais et arabe, avec un affichage de droite à gauche en arabe.
 
 ## Installation
@@ -20,7 +20,7 @@ Android TV 8 ou plus récent.
   `https://nox-atlas.github.io/seance/fdroid/repo?fingerprint=9A15E0437E1156695D478CC96E68B553828CAB6632FB873A2C129A531F002107`
 - **À la main** : télécharge l'APK de la [dernière version](https://github.com/nox-atlas/nexora/releases/latest).
 
-Ouvre ensuite Nexora, choisis « Nexora » sur la ligne du bas, puis « Choisir l'accueil de la télé ». Garde ton ancien accueil installé tant que le résultat ne te convient pas.
+Ouvre ensuite Nexora, choisis « Paramètres » dans le menu à gauche, puis « Choisir l'accueil de la télé ». Garde ton ancien accueil installé tant que le résultat ne te convient pas.
 
 Empreinte SHA-256 du certificat :
 
@@ -33,6 +33,7 @@ Empreinte SHA-256 du certificat :
 | Autorisation | Raison |
 |---|---|
 | Lire les sources TV (demandée une fois, refus possible) | Vidéos YouTube à reprendre, images à la une |
+| État du réseau | Icône Wi-Fi ou Ethernet |
 | Internet | Vignettes YouTube et images à la une, en HTTPS seulement |
 | Demander une désinstallation | « Désinstaller » dans le menu ; Android demande confirmation |
 
